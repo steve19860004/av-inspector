@@ -777,7 +777,13 @@ $('btnExportJson').addEventListener('click', () => {
   a.download = `av-report-${state.mode}.json`;
   a.click();
 });
-$('btnPrint').addEventListener('click', () => window.print());
+$('btnPrint').addEventListener('click', () => {
+  if (window.AndroidApp && typeof window.AndroidApp.printPage === 'function') {
+    window.AndroidApp.printPage();
+  } else {
+    window.print();
+  }
+});
 
 drawChart();
 </script>
