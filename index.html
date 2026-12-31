@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>影音雙軌診斷器｜冷氣異音＋動作聲音自動拆解</title>
+<meta name="description" content="免安裝、影片不上傳！在瀏覽器本機把聲音波形／頻譜與畫面動作軌跡雙軌對齊，支援冷氣／機械異音診斷與施工／教學動作自動拆解。">
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#0f1720;--panel:#16222f;--panel2:#1c2b3b;--line:#2a3c4f;
+    --ink:#eef4f8;--muted:#9fb0c2;--accent:#38bdf8;--accent2:#f59e0b;
+    --ok:#34d399;--danger:#f87171;--purple:#a78bfa;--card:#121c27;
+  }
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC",system-ui,-apple-system,sans-serif}
+  a{color:var(--accent)}
+  header{background:linear-gradient(135deg,#0d1b26 0%,#152b3b 100%);border-bottom:1px solid var(--line);padding:16px 20px}
+  .top{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .brand h1{margin:0;font-size:20px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+  .brand p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+  .mode-tabs{display:flex;background:#0b1219;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .mode-tab{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:13.5px;transition:.15s}
+  .mode-tab.active{background:var(--accent);color:#06202e}
+  .mode-tab[data-mode="action"].active{background:var(--accent2);color:#2b1a00}
+  main{max-width:1180px;margin:auto;padding:18px 20px 48px}
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+  .btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#06202e;border-color:var(--accent)}
+  .btn.amber{background:var(--accent2);color:#261600;border-color:var(--accent2)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  input[type="file"]{display:none}
+  .status{margin-left:auto;font-size:12.5px;color:var(--muted)}
+  .privacy{font-size:12px;color:var(--ok);background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);padding:4px 10px;border-radius:999px}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .panel h2{margin:0 0 10px;font-size:15.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel h2 small{font-weight:400;color:var(--muted);font-size:12px}
+  .viewer{position:relative;background:#070b10;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+  .viewer video,.viewer canvas{width:100%;height:100%;object-fit:contain;display:block}
+  .empty{text-align:center;color:var(--muted);padding:24px;font-size:14px}
+  .empty b{color:var(--ink);display:block;font-size:16px;margin-bottom:6px}
+  .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .speed{background:#0d151d;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 8px;font-size:13px}
+  .timecode{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--accent);margin-left:auto}
+  .timeline-box{margin-top:16px}
+  .chart-wrap{position:relative;background:#0b1219;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:crosshair}
+  .chart-wrap canvas{width:100%;height:190px;display:block}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .settings{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);margin-top:10px}
+  .settings input[type="range"]{accent-color:var(--accent)}
+  .events{display:grid;gap:10px;max-height:540px;overflow:auto;padding-right:2px}
+  .event-card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--danger);border-radius:10px;padding:10px 12px;cursor:pointer;transition:.12s}
+  .event-card:hover,.event-card.active{border-color:var(--accent);background:#162535}
+  .event-card.action-card{border-left-color:var(--accent2)}
+  .ev-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .ev-time{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--accent);font-size:13.5px}
+  .ev-badge{font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(248,113,113,.16);color:#fecaca}
+  .ev-badge.low{background:rgba(167,139,250,.18);color:#ddd6fe}
+  .ev-badge.mid{background:rgba(245,158,11,.18);color:#fde68a}
+  .ev-badge.high{background:rgba(248,113,113,.2);color:#fecaca}
+  .ev-badge.ok{background:rgba(52,211,153,.16);color:#a7f3d0}
+  .ev-body{display:grid;grid-template-columns:112px 1fr;gap:10px;align-items:start}
+  .ev-body img{width:112px;height:63px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#000}
+  .ev-body p{margin:0;font-size:13px;color:#d6e2ec}
+  .ev-body small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+  .summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:720px){.summary-grid{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat small{display:block;font-size:11.5px;color:var(--muted)}
+  .stat b{font-size:18px;color:var(--ink)}
+  .checklist{background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.24);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px}
+  .checklist b{color:#7dd3fc}
+  .checklist ul{margin:6px 0 0;padding-left:18px}
+  .footer{margin-top:24px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media print{
+    body{background:#fff;color:#111}
+    header,.toolbar,.controls,.settings,.footer{display:none!important}
+    .panel,.event-card,.stat{background:#fff;color:#111;border-color:#ccc}
+    .grid{grid-template-columns:1fr}
+    .events{max-height:none;overflow:visible}
+    .ev-body p{color:#222}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <h1>🎛️ 影音雙軌診斷器 <span style="font-size:12px;color:#7dd3fc;border:1px solid #2b5873;border-radius:999px;padding:1px 9px">v1.0 純前端版</span></h1>
+      <p>聲音波形／頻譜 ＋ 畫面動作軌跡雙軌對齊 ｜ 影片全程在本機瀏覽器分析，絕不上傳</p>
+    </div>
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode="hvac">🛠️ 冷氣／機械異音診斷</button>
+      <button class="mode-tab" data-mode="action">🎬 動作＋聲音自動拆解</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <label class="btn primary" for="fileInput">📂 選擇影片分析</label>
+    <input id="fileInput" type="file" accept="video/*">
+    <button class="btn" id="btnDemoHvac">⚡ 試看冷氣異音示範</button>
+    <button class="btn amber" id="btnDemoAction">🏃 試看動作拆解示範</button>
+    <button class="btn" id="btnExportJson" disabled>⬇️ 匯出 JSON</button>
+    <button class="btn" id="btnPrint" disabled>🖨️ 列印／存 PDF 報告</button>
+    <a class="btn" href="https://steve19860004.github.io/timeline-macrodroid-guide/avprobe.html" target="_blank" rel="noopener">📖 使用教學</a>
+    <span class="privacy">🔒 100% 本機處理</span>
+    <span class="status" id="statusText">請選擇影片或點選示範</span>
+  </div>
+
+  <div class="summary-grid" id="summaryGrid">
+    <div class="stat"><small>分析模式</small><b id="statMode">冷氣／機械異音</b></div>
+    <div class="stat"><small>影片長度</small><b id="statDur">—</b></div>
+    <div class="stat"><small>偵測事件數</small><b id="statCount">—</b></div>
+    <div class="stat"><small>主導異常／峰值</small><b id="statPeak">—</b></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>
+        <span id="viewerTitle">預覽畫面</span>
+        <small id="viewerHint">點擊下方時間軸或右側事件卡可精準跳轉</small>
+      </h2>
+      <div class="viewer">
+        <div class="empty" id="emptyState">
+          <b>把 10–30 秒短片拖進來，或點上方「試看示範」</b>
+          支援手機實拍 MP4 / MOV / WebM，自動對齊聲音突波與畫面震動／動作變化。
+        </div>
+        <video id="videoEl" playsinline style="display:none"></video>
+        <canvas id="demoCanvas" width="640" height="360" style="display:none"></canvas>
+      </div>
+      <div class="controls">
+        <button class="btn" id="btnPlay" disabled>▶ 播放 / 暫停</button>
+        <button class="btn" id="btnPrevEv" disabled>⏮ 上一事件</button>
+        <button class="btn" id="btnNextEv" disabled>下一事件 ⏭</button>
+        <select class="speed" id="speedSelect" title="播放速度">
+          <option value="0.25">0.25x 慢動作</option>
+          <option value="0.5">0.5x 慢動作</option>
+          <option value="1" selected>1.0x 正常</option>
+          <option value="1.5">1.5x</option>
+        </select>
+        <span class="timecode" id="timecode">00:00.00 / 00:00.00</span>
+      </div>
+
+      <div class="timeline-box">
+        <h2 style="margin:12px 0 8px">
+          <span>雙軌時序波形圖</span>
+          <small>點擊圖表任意秒數可直接跳轉</small>
+        </h2>
+        <div class="chart-wrap">
+          <canvas id="chartCanvas" width="900" height="190"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#38bdf8"></i> 聲音能量 (RMS)</span>
+          <span><i class="dot" style="background:#f59e0b"></i> 畫面變化 / 震動量</span>
+          <span><i class="dot" style="background:#a78bfa"></i> 低頻 (40–180 Hz)</span>
+          <span><i class="dot" style="background:#f87171"></i> 高頻 / 突波峰值</span>
+        </div>
+        <div class="settings">
+          <label>靈敏度：<input id="sensitivity" type="range" min="1.2" max="3.5" step="0.1" value="1.9"> <span id="sensVal">1.9×</span></label>
+          <label>最短間隔：<input id="minGap" type="range" min="0.4" max="3.0" step="0.1" value="0.9"> <span id="gapVal">0.9s</span></label>
+          <button class="btn" id="btnReanalyze" disabled>🔄 套用閾值重抓事件</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>
+        <span id="eventsTitle">偵測事件與判讀清單</span>
+        <small id="eventsSub">尚無分析資料</small>
+      </h2>
+      <div class="events" id="eventsList">
+        <div class="empty">分析完成後，這裡會列出每個異音峰值或動作段落的縮圖、秒數、頻段特徵與建議檢查項目。</div>
+      </div>
+      <div class="checklist" id="checklistBox">
+        <b>💡 冷氣異音現場建議檢查方向（參考）：</b>
+        <ul>
+          <li><b>低頻共振（40–180 Hz）：</b>室外機腳墊／減震墊老化、銅管碰牆、鐵架鬆動。</li>
+          <li><b>中頻嗡鳴（180–1200 Hz）：</b>貫流風鼓積塵失衡、馬達軸承磨損、風葉卡異物。</li>
+          <li><b>高頻／尖銳突波（1200–6000 Hz）：</b>風鼓擦碰外殼、壓縮機啟動敲擊、電磁閥或四通閥切換聲。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    影音雙軌診斷器（av-inspector）｜ 本工具提供輔助時間軸標記與初步頻段分類，不等同專業振動儀或原廠故障代碼判讀。
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const state = {
+  mode: 'hvac',
+  isDemo: false,
+  duration: 0,
+  sampleRate: 0,
+  bins: [], // {t, rms, low, mid, high, motion}
+  events: [],
+  activeIdx: -1,
+  demoPlaying: false,
+  demoTime: 0,
+  demoRaf: 0,
+  demoLastTs: 0,
+  demoAudioCtx: null,
+  demoSource: null,
+  fileName: '',
+  objectUrl: null,
+  videoRaf: 0,
+};
+
+function fmtTime(t) {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `${String(m).padStart(2,'0')}:${s.toFixed(2).padStart(5,'0')}`;
+}
+
+function setStatus(msg) { $('statusText').textContent = msg; }
+
+function updateModeUI() {
+  document.querySelectorAll('.mode-tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === state.mode);
+  });
+  $('statMode').textContent = state.mode === 'hvac' ? '冷氣／機械異音' : '動作＋聲音拆解';
+  $('eventsTitle').textContent = state.mode === 'hvac' ? '異音峰值與判讀清單' : '關鍵動作段落（Action Beats）';
+  $('checklistBox').innerHTML = state.mode === 'hvac'
+    ? `<b>💡 冷氣異音現場建議檢查方向（參考）：</b>
+       <ul>
+         <li><b>低頻共振（40–180 Hz）：</b>室外機腳墊／減震墊老化、銅管碰牆、鐵架鬆動。</li>
+         <li><b>中頻嗡鳴（180–1200 Hz）：</b>貫流風鼓積塵失衡、馬達軸承磨損、風葉卡異物。</li>
+         <li><b>高頻／尖銳突波（1200–6000 Hz）：</b>風鼓擦碰外殼、壓縮機啟動敲擊、電磁閥或四通閥切換聲。</li>
+       </ul>`
+    : `<b>🎬 動作＋聲音拆解小技巧：</b>
+       <ul>
+         <li>把播放速度切到 <b>0.25x / 0.5x</b>，再點右側動作卡就能逐段檢查手法與節奏。</li>
+         <li>影片若含工具敲擊、揮拍擊球、開關機「喀噠」聲，系統會自動標示為聲音對齊點。</li>
+         <li>按下「列印／存 PDF 報告」即可輸出乾淨的步驟教學卡。</li>
+       </ul>`;
+  if (state.bins.length) {
+    detectEventsAndRender();
+  }
+}
+
+document.querySelectorAll('.mode-tab').forEach(b => {
+  b.addEventListener('click', () => {
+    state.mode = b.dataset.mode;
+    updateModeUI();
+  });
+});
+
+$('sensitivity').addEventListener('input', e => $('sensVal').textContent = `${Number(e.target.value).toFixed(1)}×`);
+$('minGap').addEventListener('input', e => $('gapVal').textContent = `${Number(e.target.value).toFixed(1)}s`);
+$('btnReanalyze').addEventListener('click', () => { if (state.bins.length) detectEventsAndRender(); });
+
+function computeEventsFromBins(bins, mode, sensitivity, minGap) {
+  if (!bins.length) return [];
+  const avgRms = bins.reduce((a,b) => a + b.rms, 0) / bins.length || 1e-6;
+  const avgMot = bins.reduce((a,b) => a + b.motion, 0) / bins.length || 1e-6;
+  const scoreFn = b => mode === 'hvac'
+    ? (b.rms / avgRms) * 0.72 + (b.high / (avgRms + 1e-6)) * 0.38 + (b.motion / avgMot) * 0.15
+    : (b.motion / avgMot) * 0.62 + (b.rms / avgRms) * 0.52;
+  const scores = bins.map(scoreFn);
+  const meanScore = scores.reduce((a,b)=>a+b,0) / scores.length;
+  const thresh = meanScore * (mode === 'hvac' ? sensitivity * 0.85 : sensitivity * 0.78);
+
+  const peaks = [];
+  for (let i = 1; i < bins.length - 1; i++) {
+    if (scores[i] >= thresh && scores[i] >= scores[i-1] && scores[i] >= scores[i+1]) {
+      const t = bins[i].t;
+      if (!peaks.length || (t - peaks[peaks.length-1].t) >= minGap) {
+        peaks.push({ idx: i, t, score: scores[i], bin: bins[i] });
+      } else if (scores[i] > peaks[peaks.length-1].score) {
+        peaks[peaks.length-1] = { idx: i, t, score: scores[i], bin: bins[i] };
+      }
+    }
+  }
+  return peaks.slice(0, 12).map((p, k) => {
+    const b = p.bin;
+    const ratio = (b.rms / avgRms);
+    if (mode === 'hvac') {
+      const maxBand = Math.max(b.low, b.mid, b.high);
+      let band = '中頻嗡鳴', cls = 'mid', guess = '疑似風鼓積塵失衡或軸承磨損共振，建議檢查扇葉清潔與固定螺絲。';
+      if (maxBand === b.low) {
+        band = '低頻共振'; cls = 'low';
+        guess = '疑似底座減震墊老化、鐵架鬆動或銅管碰觸牆面／機殼共振。';
+      } else if (maxBand === b.high) {
+        band = '高頻／突波'; cls = 'high';
+        guess = '疑似金屬敲擊、風鼓擦碰外殼、閥件切換或啟動異音，建議慢動作核對畫面。';
+      }
+      return {
+        num: k + 1, t: p.t, start: Math.max(0, p.t - 0.5), end: Math.min(state.duration, p.t + 0.8),
+        badge: band, cls, title: `異音峰值 #${k+1}（能量 ${ratio.toFixed(1)}×）`,
+        desc: guess, meta: `聲音能量 ${(b.rms*100).toFixed(1)} ｜ 震動量 ${(b.motion*100).toFixed(1)}`,
+        thumb: ''
+      };
+    } else {
+      const hasAudio = b.rms > avgRms * 1.25;
+      const mRatio = b.motion / avgMot;
+      return {
+        num: k + 1, t: p.t, start: Math.max(0, p.t - 0.6), end: Math.min(state.duration, p.t + 0.9),
+        badge: hasAudio ? '動作＋聲音對齊' : '純視覺動作', cls: hasAudio ? 'mid' : 'ok',
+        title: `動作段落 #${k+1}（變化 ${mRatio.toFixed(1)}×）`,
+        desc: hasAudio
+          ? '畫面明顯位移並伴隨工具聲／撞擊聲峰值，適合作為教學重點或剪輯卡點。'
+          : '畫面偵測到顯著動作轉折，建議搭配 0.5x 慢動作檢視姿勢與手勢細節。',
+        meta: `動作量 ${(b.motion*100).toFixed(1)} ｜ 聲音 ${(b.rms*100).toFixed(1)}`,
+        thumb: ''
+      };
+    }
+  });
+}
+
+async function captureThumbs() {
+  if (state.isDemo) {
+    state.events.forEach(ev => {
+      drawDemoFrame(ev.t);
+      ev.thumb = $('demoCanvas').toDataURL('image/jpeg', 0.72);
+    });
+    drawDemoFrame(state.demoTime);
+    return;
+  }
+  const v = $('videoEl');
+  const tmp = document.createElement('canvas');
+  tmp.width = 224; tmp.height = 126;
+  const ctx = tmp.getContext('2d');
+  const orig = v.currentTime;
+  for (const ev of state.events) {
+    await seekVideo(v, ev.t);
+    ctx.drawImage(v, 0, 0, tmp.width, tmp.height);
+    ev.thumb = tmp.toDataURL('image/jpeg', 0.72);
+  }
+  await seekVideo(v, orig);
+}
+
+function seekVideo(v, t) {
+  return new Promise(resolve => {
+    const onSeeked = () => { v.removeEventListener('seeked', onSeeked); resolve(); };
+    v.addEventListener('seeked', onSeeked);
+    v.currentTime = Math.max(0, Math.min(v.duration || 0, t));
+  });
+}
+
+async function detectEventsAndRender() {
+  const sens = Number($('sensitivity').value);
+  const gap = Number($('minGap').value);
+  state.events = computeEventsFromBins(state.bins, state.mode, sens, gap);
+  await captureThumbs();
+  renderStats();
+  renderEvents();
+  drawChart();
+  const hasEv = state.events.length > 0;
+  $('btnPrevEv').disabled = !hasEv;
+  $('btnNextEv').disabled = !hasEv;
+  $('btnExportJson').disabled = false;
+  $('btnPrint').disabled = false;
+  $('btnReanalyze').disabled = false;
+}
+
+function renderStats() {
+  $('statDur').textContent = fmtTime(state.duration);
+  $('statCount').textContent = `${state.events.length} 個`;
+  if (state.events.length) {
+    const peak = state.events[0];
+    $('statPeak').textContent = `${fmtTime(peak.t)} · ${peak.badge}`;
+  } else {
+    $('statPeak').textContent = '未達閾值';
+  }
+  $('eventsSub').textContent = state.events.length ? `共 ${state.events.length} 筆（點卡片跳轉）` : '可調低靈敏度重抓';
+}
+
+function renderEvents() {
+  const list = $('eventsList');
+  if (!state.events.length) {
+    list.innerHTML = `<div class="empty">目前閾值下沒有偵測到顯著事件，可以把下方「靈敏度」往左拉低後點「套用閾值重抓事件」。</div>`;
+    return;
+  }
+  list.innerHTML = state.events.map((ev, idx) => `
+    <div class="event-card ${state.mode==='action'?'action-card':''} ${idx===state.activeIdx?'active':''}" data-idx="${idx}">
+      <div class="ev-head">
+        <span class="ev-time">${fmtTime(ev.t)}</span>
+        <span class="ev-badge ${ev.cls}">${ev.badge}</span>
+      </div>
+      <div class="ev-body">
+        ${ev.thumb ? `<img src="${ev.thumb}" alt="事件縮圖">` : ''}
+        <div>
+          <p><b>${ev.title}</b></p>
+          <p>${ev.desc}</p>
+          <small>${ev.meta} ｜ 區段 ${fmtTime(ev.start)}–${fmtTime(ev.end)}</small>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  list.querySelectorAll('.event-card').forEach(el => {
+    el.addEventListener('click', () => jumpToEvent(Number(el.dataset.idx)));
+  });
+}
+
+function jumpToTime(t) {
+  t = Math.max(0, Math.min(state.duration, t));
+  if (state.isDemo) {
+    state.demoTime = t;
+    drawDemoFrame(t);
+    $('timecode').textContent = `${fmtTime(t)} / ${fmtTime(state.duration)}`;
+    drawChart();
+  } else {
+    $('videoEl').currentTime = t;
+    $('timecode').textContent = `${fmtTime(t)} / ${fmtTime(state.duration)}`;
+    drawChart();
+  }
+}
+
+function jumpToEvent(idx) {
+  if (!state.events[idx]) return;
+  state.activeIdx = idx;
+  renderEvents();
+  jumpToTime(Math.max(0, state.events[idx].start));
+  if (state.isDemo) {
+    playDemoSlice(state.events[idx].start, state.events[idx].end);
+  }
+}
+
+$('btnPrevEv').addEventListener('click', () => {
+  if (!state.events.length) return;
+  const next = state.activeIdx <= 0 ? state.events.length - 1 : state.activeIdx - 1;
+  jumpToEvent(next);
+});
+$('btnNextEv').addEventListener('click', () => {
+  if (!state.events.length) return;
+  const next = (state.activeIdx + 1) % state.events.length;
+  jumpToEvent(next);
+});
+
+function drawChart() {
+  const c = $('chartCanvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1219';
+  ctx.fillRect(0, 0, W, H);
+  if (!state.bins.length) {
+    ctx.fillStyle = '#607489';
+    ctx.font = '14px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('尚無波形資料 — 請上傳影片或點選示範模式', W/2, H/2);
+    return;
+  }
+  const padL = 12, padR = 12, padT = 18, padB = 24;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  // grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + ch * (i/4);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+  }
+  const maxRms = Math.max(...state.bins.map(b => b.rms), 0.01);
+  const maxLow = Math.max(...state.bins.map(b => b.low), 0.01);
+  const maxMot = Math.max(...state.bins.map(b => b.motion), 0.01);
+
+  const plotLine = (vals, maxVal, color, lw=2, fill=false) => {
+    ctx.beginPath();
+    state.bins.forEach((b, i) => {
+      const x = padL + (b.t / state.duration) * cw;
+      const y = padT + ch - (vals[i] / maxVal) * ch * 0.9;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+    if (fill) {
+      ctx.lineTo(W-padR, padT+ch); ctx.lineTo(padL, padT+ch); ctx.closePath();
+      ctx.fillStyle = color.replace(')', ',0.12)').replace('rgb','rgba');
+      ctx.fill();
+    }
+  };
+  plotLine(state.bins.map(b=>b.low), maxLow, '#a78bfa', 1.4, false);
+  plotLine(state.bins.map(b=>b.rms), maxRms, '#38bdf8', 2.2, false);
+  plotLine(state.bins.map(b=>b.motion), maxMot, '#f59e0b', 2.0, false);
+
+  // event pins
+  state.events.forEach((ev, idx) => {
+    const x = padL + (ev.t / state.duration) * cw;
+    ctx.strokeStyle = idx === state.activeIdx ? '#ffffff' : 'rgba(248,113,113,0.85)';
+    ctx.lineWidth = idx === state.activeIdx ? 2 : 1.5;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ch); ctx.stroke();
+    ctx.fillStyle = idx === state.activeIdx ? '#38bdf8' : '#f87171';
+    ctx.beginPath(); ctx.arc(x, padT + 4, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(String(ev.num), x, padT + 7.5);
+  });
+
+  // playhead
+  const cur = state.isDemo ? state.demoTime : ($('videoEl').currentTime || 0);
+  const px = padL + (Math.min(cur, state.duration) / state.duration) * cw;
+  ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H - padB); ctx.stroke();
+
+  // time ticks
+  ctx.fillStyle = '#8fa4b8'; ctx.font = '11px ui-monospace,monospace'; ctx.textAlign = 'center';
+  const step = state.duration > 25 ? 5 : 2;
+  for (let t = 0; t <= state.duration; t += step) {
+    const x = padL + (t / state.duration) * cw;
+    ctx.fillText(`${t.toFixed(0)}s`, x, H - 6);
+  }
+}
+
+$('chartCanvas').addEventListener('click', e => {
+  if (!state.duration) return;
+  const r = e.target.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  jumpToTime(ratio * state.duration);
+});
+
+// ---- Real Video Analysis (100% browser client-side) ----
+$('fileInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  stopDemo();
+  state.isDemo = false;
+  state.fileName = file.name;
+  if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+  state.objectUrl = URL.createObjectURL(file);
+  const v = $('videoEl');
+  v.src = state.objectUrl;
+  v.style.display = 'block';
+  $('demoCanvas').style.display = 'none';
+  $('emptyState').style.display = 'none';
+  $('btnPlay').disabled = false;
+  setStatus(`正在讀取影片：${file.name}...`);
+
+  await new Promise(res => { v.onloadedmetadata = res; });
+  state.duration = v.duration;
+  $('timecode').textContent = `00:00.00 / ${fmtTime(state.duration)}`;
+
+  try {
+    setStatus('步驟 1/2：正在解碼音訊波形與頻段...');
+    const arr = await file.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    let audioBuf = null;
+    try { audioBuf = await ac.decodeAudioData(arr.slice(0)); } catch (_) { audioBuf = null; }
+    const binSec = 0.1;
+    const nBins = Math.max(10, Math.floor(state.duration / binSec));
+    const bins = [];
+    for (let i = 0; i < nBins; i++) {
+      bins.push({ t: i * binSec, rms: 0, low: 0, mid: 0, high: 0, motion: 0 });
+    }
+    if (audioBuf) {
+      const ch = audioBuf.getChannelData(0);
+      const sr = audioBuf.sampleRate;
+      const win = Math.floor(sr * binSec);
+      for (let i = 0; i < nBins; i++) {
+        const s = i * win, eIdx = Math.min(ch.length, s + win);
+        let sumSq = 0, prev = 0, diffSum = 0, lp = 0, lowSq = 0, midSq = 0;
+        const alphaLow = 0.025, alphaMid = 0.16;
+        for (let j = s; j < eIdx; j++) {
+          const x = ch[j];
+          sumSq += x * x;
+          lp += alphaLow * (x - lp);
+          const hpDiff = Math.abs(x - prev);
+          diffSum += hpDiff * hpDiff;
+          lowSq += lp * lp;
+          const m = (x - lp) * alphaMid;
+          midSq += m * m;
+          prev = x;
+        }
+        const len = Math.max(1, eIdx - s);
+        bins[i].rms = Math.sqrt(sumSq / len);
+        bins[i].low = Math.sqrt(lowSq / len);
+        bins[i].mid = Math.sqrt(midSq / len);
+        bins[i].high = Math.sqrt(diffSum / len);
+      }
+    }
+    await ac.close();
+
+    setStatus('步驟 2/2：正在抽樣分析畫面動作與震動曲線...');
+    const sampleCount = Math.min(90, Math.max(20, Math.floor(state.duration * 3)));
+    const w = 96, h = 54;
+    const cvs = document.createElement('canvas'); cvs.width = w; cvs.height = h;
+    const ctx = cvs.getContext('2d', { willReadFrequently: true });
+    let prevData = null;
+    for (let k = 0; k < sampleCount; k++) {
+      const t = (k / (sampleCount - 1)) * Math.max(0.1, state.duration - 0.05);
+      await seekVideo(v, t);
+      ctx.drawImage(v, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let diff = 0;
+      if (prevData) {
+        for (let p = 0; p < data.length; p += 4) {
+          diff += Math.abs(data[p]-prevData[p]) + Math.abs(data[p+1]-prevData[p+1]) + Math.abs(data[p+2]-prevData[p+2]);
+        }
+        diff /= (w * h * 3 * 255);
+      }
+      prevData = new Uint8ClampedArray(data);
+      const bi = Math.min(bins.length - 1, Math.floor(t / binSec));
+      bins[bi].motion = Math.max(bins[bi].motion, diff);
+    }
+    // smooth missing motion bins
+    for (let i = 1; i < bins.length; i++) {
+      if (bins[i].motion === 0) bins[i].motion = bins[i-1].motion * 0.85;
+    }
+    state.bins = bins;
+    state.activeIdx = -1;
+    await seekVideo(v, 0);
+    await detectEventsAndRender();
+    setStatus(`分析完成：${file.name}（偵測到 ${state.events.length} 個事件）`);
+  } catch (err) {
+    setStatus(`分析失敗：${err.message}`);
+  }
+});
+
+// ---- Video playback loop ----
+function videoTick() {
+  const v = $('videoEl');
+  if (!state.isDemo && !v.paused && !v.ended) {
+    $('timecode').textContent = `${fmtTime(v.currentTime)} / ${fmtTime(state.duration)}`;
+    drawChart();
+    state.videoRaf = requestAnimationFrame(videoTick);
+  }
+}
+$('videoEl').addEventListener('play', () => { state.videoRaf = requestAnimationFrame(videoTick); });
+$('videoEl').addEventListener('pause', () => { cancelAnimationFrame(state.videoRaf); drawChart(); });
+
+$('btnPlay').addEventListener('click', () => {
+  if (state.isDemo) {
+    if (state.demoPlaying) stopDemo(); else playDemoSlice(state.demoTime, state.duration);
+    return;
+  }
+  const v = $('videoEl');
+  v.playbackRate = Number($('speedSelect').value);
+  if (v.paused) v.play(); else v.pause();
+});
+$('speedSelect').addEventListener('change', e => {
+  $('videoEl').playbackRate = Number(e.target.value);
+});
+
+// ---- Built-in Demo Generator (zero upload needed) ----
+function stopDemo() {
+  state.demoPlaying = false;
+  cancelAnimationFrame(state.demoRaf);
+  if (state.demoSource) { try { state.demoSource.stop(); } catch(_){} state.demoSource = null; }
+}
+
+function drawDemoFrame(t) {
+  const c = $('demoCanvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.fillStyle = state.mode === 'hvac' ? '#0e1d29' : '#1b1620';
+  ctx.fillRect(0, 0, W, H);
+
+  if (state.mode === 'hvac') {
+    const buzz = (Math.abs(t - 2.4) < 0.7) ? Math.sin(t*70)*5 : 0;
+    const rattle = (Math.abs(t - 6.1) < 0.5) ? Math.sin(t*120)*8 : 0;
+    const click = (Math.abs(t - 9.2) < 0.4) ? 6 : 0;
+    // AC outdoor unit
+    ctx.save();
+    ctx.translate(buzz + rattle*0.5, rattle*0.6);
+    ctx.fillStyle = '#d7e2ea'; ctx.fillRect(150, 75, 340, 210);
+    ctx.strokeStyle = '#627c91'; ctx.lineWidth = 4; ctx.strokeRect(150, 75, 340, 210);
+    // Fan housing
+    ctx.fillStyle = '#1b2b38'; ctx.beginPath(); ctx.arc(270, 180, 78, 0, Math.PI*2); ctx.fill();
+    ctx.save(); ctx.translate(270, 180); ctx.rotate(t * 14);
+    ctx.fillStyle = '#7ea1b8';
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI*2)/3);
+      ctx.beginPath(); ctx.ellipse(32, 0, 32, 12, 0.2, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+    // Copper pipe
+    ctx.strokeStyle = '#d97745'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(490, 210); ctx.lineTo(570, 210 + click); ctx.lineTo(570, 310); ctx.stroke();
+    ctx.restore();
+    // Overlay badge
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(16, 14, 290, 32);
+    ctx.fillStyle = (buzz || rattle || click) ? '#f87171' : '#34d399';
+    ctx.font = 'bold 14px system-ui';
+    const lbl = buzz ? '⚠ 2.4s 低頻共振（減震墊／鐵架）' : rattle ? '⚠ 6.1s 中頻摩擦（風鼓失衡）' : click ? '⚠ 9.2s 金屬突波（銅管碰撞）' : '● 運轉正常監測中';
+    ctx.fillText(lbl, 26, 35);
+  } else {
+    // Action breakdown demo: technician flaring copper pipe steps
+    const phase = Math.min(3, Math.floor(t / 2.5));
+    const names = ['1. 切管去毛邊', '2. 夾具固定銅管', '3. 旋轉擴管成形', '4. 輕敲檢查密封面'];
+    ctx.fillStyle = '#2a2232'; ctx.fillRect(60, 240, 520, 36);
+    const armX = 200 + Math.sin(t * 4) * (phase === 2 ? 60 : 25) + phase * 65;
+    const armY = 175 + (phase === 3 && Math.abs(t - 8.4) < 0.35 ? 25 : 0);
+    // Copper tube
+    ctx.fillStyle = '#e07a47'; ctx.fillRect(260, 210, 140, 22);
+    // Tool
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(armX - 18, armY - 40, 36, 70);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(16, 14, 270, 34);
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 15px system-ui';
+    ctx.fillText(`步驟 ${names[phase]}`, 26, 36);
+  }
+  ctx.fillStyle = '#9fb0c2'; ctx.font = '12px ui-monospace,monospace';
+  ctx.fillText(`DEMO  ${fmtTime(t)}`, W - 118, H - 14);
+}
+
+function playDemoSlice(startT, endT) {
+  stopDemo();
+  state.demoTime = startT;
+  state.demoPlaying = true;
+  state.demoLastTs = performance.now();
+  const loop = now => {
+    if (!state.demoPlaying) return;
+    const speed = Number($('speedSelect').value);
+    state.demoTime += ((now - state.demoLastTs) / 1000) * speed;
+    state.demoLastTs = now;
+    if (state.demoTime >= endT) {
+      state.demoTime = endT;
+      state.demoPlaying = false;
+    }
+    drawDemoFrame(state.demoTime);
+    $('timecode').textContent = `${fmtTime(state.demoTime)} / ${fmtTime(state.duration)}`;
+    drawChart();
+    if (state.demoPlaying) state.demoRaf = requestAnimationFrame(loop);
+  };
+  state.demoRaf = requestAnimationFrame(loop);
+}
+
+async function loadDemo(mode) {
+  stopDemo();
+  state.mode = mode;
+  state.isDemo = true;
+  state.fileName = mode === 'hvac' ? 'demo_hvac_noise.mp4' : 'demo_flaring_steps.mp4';
+  state.duration = 12.0;
+  state.demoTime = 0;
+  $('videoEl').pause();
+  $('videoEl').style.display = 'none';
+  $('emptyState').style.display = 'none';
+  $('demoCanvas').style.display = 'block';
+  $('btnPlay').disabled = false;
+
+  const bins = [];
+  for (let i = 0; i < 120; i++) {
+    const t = i * 0.1;
+    let rms = 0.08 + Math.random()*0.02, low = 0.04, mid = 0.04, high = 0.02, motion = 0.03 + Math.random()*0.015;
+    if (mode === 'hvac') {
+      if (Math.abs(t - 2.4) < 0.35) { const g = Math.exp(-Math.pow((t-2.4)/0.18,2)); rms += 0.36*g; low += 0.42*g; motion += 0.18*g; }
+      if (Math.abs(t - 6.1) < 0.35) { const g = Math.exp(-Math.pow((t-6.1)/0.18,2)); rms += 0.41*g; mid += 0.44*g; motion += 0.25*g; }
+      if (Math.abs(t - 9.2) < 0.25) { const g = Math.exp(-Math.pow((t-9.2)/0.12,2)); rms += 0.48*g; high += 0.55*g; motion += 0.16*g; }
+    } else {
+      for (const [pt, hasA] of [[1.4, true],[4.1, false],[6.4, true],[8.8, true]]) {
+        const g = Math.exp(-Math.pow((t-pt)/0.22,2));
+        motion += 0.34*g;
+        if (hasA) { rms += 0.38*g; high += 0.32*g; }
+      }
+    }
+    bins.push({ t, rms, low, mid, high, motion });
+  }
+  state.bins = bins;
+  state.activeIdx = -1;
+  updateModeUI();
+  drawDemoFrame(0);
+  $('timecode').textContent = `00:00.00 / ${fmtTime(state.duration)}`;
+  setStatus(`已載入示範：${mode==='hvac' ? '冷氣室外機異音（3 處典型異常）' : '擴管施工動作拆解（4 步驟）'}`);
+}
+
+$('btnDemoHvac').addEventListener('click', () => loadDemo('hvac'));
+$('btnDemoAction').addEventListener('click', () => loadDemo('action'));
+
+// ---- Export JSON & Print ----
+$('btnExportJson').addEventListener('click', () => {
+  const payload = {
+    tool: 'av-inspector v1.0',
+    mode: state.mode,
+    file: state.fileName,
+    duration_sec: Number(state.duration.toFixed(2)),
+    events: state.events.map(({thumb, ...rest}) => rest),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `av-report-${state.mode}.json`;
+  a.click();
+});
+$('btnPrint').addEventListener('click', () => window.print());
+
+drawChart();
+</script>
+</body>
+</html>
